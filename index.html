@@ -249,6 +249,7 @@ const POSES = {
   wrist:{n:'Wrist work',a:[128,88,116,92,76,96,70,128,64,134,124,114,128,134],b:[142,92,130,96,76,96,70,128,64,134,138,116,142,134]},
   facepull:{n:'Face pull',cable:[196,52],a:[...ST,118,64,134,58],b:[...ST,86,54,108,46]},
   rfly:{n:'Reverse fly',a:[142,58,128,62,84,76,90,106,96,134,130,86,132,108],b:[142,58,128,62,84,76,90,106,96,134,134,76,128,56]},
+  legext:{n:'Leg extension',deco:'<rect class="deco" x="40" y="112" width="44" height="6" rx="3"/>',a:[78,50,76,66,68,110,108,102,110,134,84,90,96,108],b:[78,50,76,66,68,110,108,102,142,104,84,90,96,108]},
   run:{n:'Run',a:[104,26,104,42,100,84,122,96,104,118,118,58,126,76],b:[104,26,104,42,100,84,96,108,78,128,86,62,84,82]}
 };
 
@@ -288,6 +289,7 @@ E('lunge','Walking Lunge','legs',['quads','glutes'],['hamstrings','calves'],'Dum
 E('rdl','Romanian Deadlift','legs',['hamstrings','glutes'],['lowback','forearms'],'Barbell','w',[8,12],'hinge','Hips back, bar glides down the thighs, feel the hamstring stretch.');
 E('deadlift','Deadlift','back',['lowback','glutes','hamstrings'],['traps','lats','forearms'],'Barbell','w',[3,6],'hinge','Wedge in, bar over mid-foot, push the floor away, lock hips and knees together.');
 E('bridge','Glute Bridge','legs',['glutes'],['hamstrings','abs'],'Bodyweight','b',[12,20],'bridge','Ribs down, drive through heels, 1s squeeze at the top.');
+E('legext','Leg Extension','legs',['quads'],[],'Machine','w',[10,15],'legext','Squeeze the quads at lockout for 1s, lower for 3s. Isolation for the front thigh.');
 E('calf','Standing Calf Raise','legs',['calves'],[],'Dumbbell','w',[12,20],'calf','Full stretch at the bottom, pause at the top, slow tempo.');
 E('plank','Plank','core',['abs'],['obliques','lowback','delts'],'Bodyweight','t',[30,60],'plank','Squeeze glutes, ribs to pelvis, don\'t sag. Breathe.');
 E('sideplank','Side Plank','core',['obliques'],['abs','glutes'],'Bodyweight','t',[20,45],'plank','Stack hips, long line from head to heels. Love-handle killer.');
@@ -307,21 +309,22 @@ E('run','Run','cardio',['quads','calves'],['hamstrings','glutes','abs'],'Outdoor
 
 /* default weekly split (Mon=0) */
 const PLAN = [
-  {n:'Push',k:'lift',sub:'Chest · Shoulders · Triceps'},
-  {n:'Pull',k:'lift',sub:'Back · Rear delts · Biceps'},
+  {n:'Push',k:'lift',sub:'2 Chest · 2 Triceps · 2 Shoulders'},
+  {n:'Pull',k:'lift',sub:'3 Back · 1 Rear delt · 2 Biceps'},
+  {n:'Legs',k:'lift',sub:'1 Squat · 1 Hinge · 2 Isolations · 1 Abs'},
   {n:'Recovery',k:'rest',sub:'Rest & mobility'},
-  {n:'Legs',k:'lift',sub:'Quads · Hamstrings · Glutes'},
-  {n:'Upper Hybrid',k:'lift',sub:'Chest + Back mix'},
-  {n:'Arms & Shoulders',k:'lift',sub:'Biceps · Triceps · Delts'},
+  {n:'Mix',k:'lift',sub:'2 Chest · 2 Back · 1 Bicep · 1 Tricep'},
+  {n:'Shoulders',k:'lift',sub:'3 Shoulders · 1 Squat · 2 Isolations'},
   {n:'Endurance',k:'run',sub:'10 km run'}
 ];
+const SPLIT_V = 2;
 const DEFAULT_SPLIT = {
-  0:['bench','incdb','ohp','lat','skull','pushdown'],
+  0:['bench','incdb','skull','pushdown','ohp','lat'],
   1:['pullup','row','pulldown','rfly','curl','hammer'],
-  2:[],
-  3:['bsquat','rdl','lunge','bridge','calf'],
-  4:['incdb','fly','chinup','seatrow'],
-  5:['dbcurl','hammer','ohtri','pushdown','lat','frontr'],
+  2:['bsquat','rdl','legext','calf','hangknee'],
+  3:[],
+  4:['bench','incdb','chinup','seatrow','dbcurl','ohtri'],
+  5:['ohp','facepull','frontr','bsquat','lat','rfly'],
   6:[]
 };
 const ABS_ROT = ['plank','crunch','legraise','twist','hangknee','climber','bicycle','sideplank','deadbug'];
@@ -358,7 +361,7 @@ function freshState(){
 let S;
 try{ S = JSON.parse(localStorage.getItem(KEY)) || freshState(); }catch(e){ S = freshState(); }
 S.settings = Object.assign({apiKey:'',model:'claude-sonnet-5-5',auto:true,pMin:120,pMax:165,steps:10000,height:180}, S.settings||{});
-S.split = S.split || JSON.parse(JSON.stringify(DEFAULT_SPLIT));
+if(!S.split || S.splitV !== SPLIT_V){ S.split = JSON.parse(JSON.stringify(DEFAULT_SPLIT)); S.splitV = SPLIT_V; }
 S.custom = S.custom || []; S.insights = S.insights || {}; S.days = S.days || {}; S.weights = S.weights || {}; S.waist = S.waist || {};
 let saveT; const save = () => { clearTimeout(saveT); saveT = setTimeout(()=>{ try{localStorage.setItem(KEY, JSON.stringify(S));}catch(e){toast('Storage full — export a backup!');} }, 80); };
 window.addEventListener('beforeunload', () => localStorage.setItem(KEY, JSON.stringify(S)));
@@ -420,9 +423,9 @@ function pullupPR(){
 }
 function streak(){
   let k = TODAY(), n = 0;
-  if(!anyActivity(k) && dow(k)!==2) k = addDays(k,-1);
+  if(!anyActivity(k) && dow(k)!==3) k = addDays(k,-1);
   for(let i=0;i<400;i++){
-    if(anyActivity(k) || dow(k)===2){ if(anyActivity(k)) n++; k = addDays(k,-1); } else break;
+    if(anyActivity(k) || dow(k)===3){ if(anyActivity(k)) n++; k = addDays(k,-1); } else break;
   }
   return n;
 }
