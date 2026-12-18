@@ -399,7 +399,9 @@ function lastSession(id, before){
   for(const k of sortedDates().reverse()){ if(k >= before) continue; const s = setsOf(S.days[k], id); if(s.length) return {k, sets:s.map(x=>({r:num(x.r),k:num(x.k)}))}; }
   return null;
 }
+const BM = {curl:{k:20,r:10},dbcurl:{k:10,r:10,nx:12.5},hammer:{k:10,r:10,nx:12.5}};
 function suggest(ex, last){
+  if(!last && BM[ex.id]){ const b = BM[ex.id]; return {txt:`Your benchmark: <b>${b.k} kg</b>${b.nx?` → next milestone <b>${b.nx} kg</b>`:''}. Strict 2–3s lowering.`, r:b.r, k:b.k}; }
   if(!last) return {txt: ex.t==='w' ? `First log — choose a load for ~${ex.reps[0]+1} clean reps with 2 in reserve.` : `First log — aim for ${ex.reps[0]}+ ${ex.t==='t'?'seconds':'reps'}, controlled.`, r:'', k:''};
   const top = last.sets.reduce((a,b)=> (b.k>a.k || (b.k===a.k && b.r>a.r)) ? b : a);
   const hit = last.sets.every(s => s.r >= ex.reps[1]);
