@@ -857,6 +857,7 @@ function viewCoach(){
     <div><label class="f">Daily steps</label><input type="number" data-ch="cfg" data-s="steps" value="${s.steps}"></div>
     <div><label class="f">Pull-up PR (manual)</label><input type="number" data-ch="pr" value="${S.prManual}"></div></div></div>
   <div class="card" style="margin-top:12px"><h3>Backup & data</h3><p class="mut sm-t" style="margin:6px 0 12px">Everything lives in your browser. Export a JSON backup regularly (and before clearing site data).</p>
+    <div class="row wrapf" style="margin-bottom:10px"><button class="btn" data-act="lockNow">🔒 Lock now</button><button class="btn" data-act="lockChange">Change ID / password</button></div>
     <div class="row wrapf"><button class="btn pri" data-act="export">⬇ Export JSON</button><button class="btn" data-act="import">⬆ Import JSON</button><button class="btn danger" data-act="reset">Reset all</button></div>
     <div class="dim sm-t" style="margin-top:10px">${Object.keys(S.days).length} days logged · ${S.custom.length} custom exercises</div></div>`;
 }
@@ -1014,10 +1015,49 @@ function doImport(el){
   r.readAsText(f);
 }
 
-/* ---------- boot ---------- */
-render();
-requestAnimationFrame(tick);
-(function autoAI(){ const t = TODAY(); if(S.settings.auto && S.settings.apiKey && !(S.insights[t] && S.insights[t].src==='ai')) runAI(false); })();
+/* ---------- lock screen (ID + password) ---------- */
+const LK = 'forge.lock';
+async function hashPw(str){
+  const data = new TextEncoder().encode(str);
+  if(window.crypto && crypto.subtle){ const b = await crypto.subtle.digest('SHA-256', data); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''); }
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57; for(const c of data){ h1 = Math.imul(h1^c,2654435761); h2 = Math.imul(h2^c,1597334677); } return (h1>>>0).toString(16)+(h2>>>0).toString(16);
+}
+const getLock = () => { try{ return JSON.parse(localStorage.getItem(LK)); }catch(e){ return null; } };
+function lockScreen(mode){
+  $('#nav').parentElement.style.display = 'none';
+  const setup = mode === 'setup';
+  $('#app').innerHTML = `<div class="view" style="max-width:380px;margin:12vh auto 0"><div class="logo" style="font-size:18px;text-align:center">FOR<b>GE</b></div>
+   <div class="card glow" style="margin-top:22px"><h2 style="font-size:24px">${setup?'Create your login':'Welcome back, Dave'}</h2>
+   <p class="mut sm-t" style="margin:6px 0 4px">${setup?'Choose an ID and password. Stored only on this device.':'Enter your ID and password.'}</p>
+   <label class="f">ID</label><input id="lkId" autocomplete="username" autocapitalize="none">
+   <label class="f">Password</label><input id="lkPw" type="password" autocomplete="${setup?'new-password':'current-password'}">
+   ${setup?'<label class="f">Repeat password</label><input id="lkPw2" type="password" autocomplete="new-password">':''}
+   <div id="lkErr" class="hot sm-t" style="min-height:20px;margin-top:8px"></div>
+   <button class="btn pri block" id="lkGo">${setup?'Save & enter':'Unlock'}</button>
+   ${setup?'<button class="btn ghost block" id="lkSkip" style="margin-top:8px">Skip (no lock)</button>':''}</div></div>`;
+  const go = async () => {
+    const id = $('#lkId').value.trim(), pw = $('#lkPw').value, err = m => $('#lkErr').textContent = m;
+    if(!id || !pw) return err('Enter ID and password');
+    if(setup){ if(pw.length < 4) return err('Use at least 4 characters'); if(pw !== $('#lkPw2').value) return err('Passwords do not match');
+      localStorage.setItem(LK, JSON.stringify({id:id.toLowerCase(), h:await hashPw('forge|'+id.toLowerCase()+'|'+pw)})); }
+    else { const L = getLock(); if(id.toLowerCase() !== L.id || await hashPw('forge|'+L.id+'|'+pw) !== L.h) return err('Wrong ID or password'); }
+    sessionStorage.setItem('forge.ok','1'); start();
+  };
+  $('#lkGo').onclick = go; ['lkId','lkPw','lkPw2'].forEach(i => $('#'+i) && $('#'+i).addEventListener('keydown', e => { if(e.key==='Enter') go(); }));
+  if($('#lkSkip')) $('#lkSkip').onclick = () => { localStorage.setItem(LK, JSON.stringify({skip:true})); sessionStorage.setItem('forge.ok','1'); start(); };
+}
+A.lockChange = () => { localStorage.removeItem(LK); sessionStorage.removeItem('forge.ok'); lockScreen('setup'); };
+A.lockNow = () => { sessionStorage.removeItem('forge.ok'); location.reload(); };
+
+let started = false;
+function start(){
+  $('#nav').parentElement.style.display = '';
+  render();
+  if(started) return; started = true;
+  requestAnimationFrame(tick);
+  (function autoAI(){ const t = TODAY(); if(S.settings.auto && S.settings.apiKey && !(S.insights[t] && S.insights[t].src==='ai')) runAI(false); })();
+}
+(function boot(){ const L = getLock(); if(!L) lockScreen('setup'); else if(L.skip || sessionStorage.getItem('forge.ok')) start(); else lockScreen('login'); })();
 // roll the date over if the tab stays open past midnight
 setInterval(() => { if(UI.date > TODAY()) UI.date = TODAY(); }, 60000);
 </script>
