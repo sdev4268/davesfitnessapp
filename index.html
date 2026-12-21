@@ -401,12 +401,12 @@ const KEY = 'forge.v1';
 function freshState(){
   const t = TODAY();
   return {v:1, days:{}, weights:{[t]:76}, waist:{[t]:30}, prManual:6, custom:[], split:JSON.parse(JSON.stringify(DEFAULT_SPLIT)),
-    settings:{apiKey:'', model:'claude-sonnet-5-5', auto:true, pMin:120, pMax:165, steps:10000, height:180, bar:20, smith:15},
+    settings:{apiKey:'', model:'claude-sonnet-5-5', auto:true, pMin:120, pMax:165, steps:10000, height:180, bar:20, smith:10},
     insights:{}};
 }
 let S;
 try{ S = JSON.parse(localStorage.getItem(KEY)) || freshState(); }catch(e){ S = freshState(); }
-S.settings = Object.assign({apiKey:'',model:'claude-sonnet-5-5',auto:true,pMin:120,pMax:165,steps:10000,height:180,bar:20,smith:15}, S.settings||{});
+S.settings = Object.assign({apiKey:'',model:'claude-sonnet-5-5',auto:true,pMin:120,pMax:165,steps:10000,height:180,bar:20,smith:10}, S.settings||{});
 if(!S.split || S.splitV !== SPLIT_V){ S.split = JSON.parse(JSON.stringify(DEFAULT_SPLIT)); S.splitV = SPLIT_V; }
 S.custom = S.custom || []; S.insights = S.insights || {}; S.days = S.days || {}; S.weights = S.weights || {}; S.waist = S.waist || {};
 function ensureS(){ S.foodList ||= JSON.parse(JSON.stringify(FOODS)); S.microList ||= JSON.parse(JSON.stringify(MICROS)); S.absList ||= [...ABS_VIDEO]; S.circuit ||= JSON.parse(JSON.stringify(SKILL_CIRCUIT)); S.circuit.forEach(r => { if(r.v==null){ const d0 = SKILL_CIRCUIT.find(x=>x.k===r.k); r.v = d0 ? d0.v : 10; } }); }
@@ -437,7 +437,7 @@ const setsOf = (d, id) => ((d.w||{})[id]||[]).filter(s => num(s.r) > 0 && s.d!==
 const loggedEx = d => Object.keys(d.w||{}).filter(id => setsOf(d,id).length);
 /* weight entry basis: dumbbell = per hand · barbell = plates per side (bar not included) · everything else = total */
 const isBar = ex => ex.eq==='Barbell' || ex.eq==='Smith Machine';
-const loadInfo = ex => ex.eq==='Smith Machine' ? {h:'kg / side', u:' / side', long:'plates on ONE side only (Smith bar not included)', mult:2, add:num(S.settings.smith)}
+const loadInfo = ex => ex.eq==='Smith Machine' ? {h:'kg / side', u:' / side', long:'plates on ONE side only (Smith bar not included)', mult:2, add:num((S.smithBar||{})[ex.id] ?? S.settings.smith)}
   : ex.eq==='Dumbbell' ? {h:'kg / hand', u:' / hand', long:'each hand', mult:2, add:0}
   : ex.eq==='Barbell' ? {h:'kg / side', u:' / side', long:'plates on ONE side only (bar not included)', mult:2, add:num(S.settings.bar)}
   : {h:'kg total', u:' total', long:'total weight', mult:1, add:0};
@@ -819,6 +819,7 @@ function exCard(id, k){
     <div class="hint">${sg.txt}${last?` <span class="dim">(${fmtDate(last.k,{day:'numeric',month:'short'})})</span>`:''}</div>
     <div class="sets"><div class="h">#</div><div class="h">${kgLab||' '}</div><div class="h">${unit}</div><div class="h">log</div>${rows}</div>
     ${ex.t==='w'?`<div class="dim sm-t">Enter <b>${loadInfo(ex).long}</b>. <span id="tot-${id}">${totTxt(ex,arr)}</span></div>`:''}
+    ${ex.eq==='Smith Machine'?`<div class="row sm-t" style="gap:6px"><span class="mut">Smith bar:</span>${[5,10,15].map(n=>`<button class="chip ${loadInfo(ex).add===n?'on':''}" data-act="smbar" data-id="${id}" data-n="${n}">${n} kg</button>`).join('')}</div>`:''}
     <div class="row sp"><button class="btn sm ghost" data-act="addset" data-ex="${id}">+ Set</button><span class="dim" style="font-size:11.5px">⏱ 2–3s lowering · full range</span></div></div>`;
 }
 
@@ -1203,6 +1204,7 @@ const A = {
   reset(){ if(confirm('Erase ALL data in this browser? Export a backup first.') && confirm('Really erase everything?')){ S = freshState(); ensureS(); localStorage.setItem(KEY, JSON.stringify(S)); render(); toast('Reset'); } }
 };
 Object.assign(A, {
+  smbar(el){ (S.smithBar ||= {})[el.dataset.id] = +el.dataset.n; save(); render(); },
   absStart(){ absStart(); },
   atpause(el){ if(!AT) return; AT.paused = !AT.paused; el.textContent = AT.paused ? 'Resume' : 'Pause'; },
   atskip(){ if(!AT) return; AT.t = 1; absTick(); },
