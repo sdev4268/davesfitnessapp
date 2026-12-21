@@ -2,7 +2,7 @@
 
 Single-file fitness app (`index.html`): vanilla JS, no build, data in `localStorage` with JSON export/import.
 
-- **Today**: weight, waist (bi-weekly), pull-up PR, protein bar (flags <120 g), steps, streak, checklist, coach insight
+- **Home**: activity feed (Strava-style posts), weekly goals, quick-log buttons, KPIs, checklist, coach insight
 - **Train**: Mon–Sun split (Push · Pull · Legs · Rest · Mix · Shoulders · Run) auto-loads, sets/reps/kg with progressive-overload suggestions, skill/handstand block, ab session, 10 km run log, any past date
 - **Fuel**: quick-add staples (with portion multipliers), custom foods, 4 PM micronutrient checklist
 - **Progress**: weight/waist/strength charts, protein & steps bars, 16-week consistency heatmap
