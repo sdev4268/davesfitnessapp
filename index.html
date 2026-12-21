@@ -134,7 +134,7 @@ nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(255,255,25
 table.t{width:100%;border-collapse:collapse;font-size:14px}
 table.t th{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);text-align:center;padding:4px;font-weight:700}
 table.t th:first-child,table.t td:first-child{text-align:left}
-table.t td{padding:4px}
+table.t td{padding:4px 2px}
 table.t input{padding:8px 2px;text-align:center;font-weight:700}
 /* figures */
 svg.fig .torso{stroke:#26262c;stroke-width:5.5;stroke-linecap:round;fill:none}
@@ -182,6 +182,11 @@ label.f{display:block;font-size:12px;letter-spacing:.04em;text-transform:upperca
 .recrow{display:flex;align-items:center;gap:14px;width:100%;padding:14px 4px;border-bottom:1px solid var(--line);text-align:left;font-weight:700;font-size:16px}
 .recrow .ci{width:42px;height:42px;border-radius:50%;background:#fff0e8;color:var(--acc);display:grid;place-items:center}
 .logo{font-weight:900;letter-spacing:.14em}.logo b{color:var(--acc)}
+.stp{display:flex;align-items:center;border:1px solid var(--line2);border-radius:10px;background:#fff;overflow:hidden}
+.stp button{width:22px;height:38px;font-weight:800;font-size:16px;color:var(--acc);flex:none}
+.stp button:active{background:#fff4ee}
+.stp input{border:0;border-radius:0;padding:8px 0;font-size:15px;width:100%;text-align:center;font-weight:800;min-width:0;box-shadow:none!important;background:transparent}
+.stp.def input{color:var(--dim)}
 </style>
 
 </head>
@@ -367,7 +372,7 @@ const MICROS = [
 ];
 const MEALS = ['Breakfast','Lunch','4 PM','Dinner','Night'];
 const SKILL_CIRCUIT = [
-  {k:'pull',n:'Pull-ups',t:'5–6+'},{k:'push',n:'Push-ups',t:'15'},{k:'sq',n:'BW Squats',t:'15'},{k:'halo',n:'Hammer Halos',t:'10 kg · 10/dir'}
+  {k:'pull',n:'Pull-ups',t:'5–6+',v:5},{k:'push',n:'Push-ups',t:'15',v:15},{k:'sq',n:'BW Squats',t:'15',v:15},{k:'halo',n:'Hammer Halos',t:'10 kg · 10/dir',v:10}
 ];
 const PUSH_VARS = ['Standard','Decline','Diamond'];
 
@@ -386,7 +391,7 @@ try{ S = JSON.parse(localStorage.getItem(KEY)) || freshState(); }catch(e){ S = f
 S.settings = Object.assign({apiKey:'',model:'claude-sonnet-5-5',auto:true,pMin:120,pMax:165,steps:10000,height:180}, S.settings||{});
 if(!S.split || S.splitV !== SPLIT_V){ S.split = JSON.parse(JSON.stringify(DEFAULT_SPLIT)); S.splitV = SPLIT_V; }
 S.custom = S.custom || []; S.insights = S.insights || {}; S.days = S.days || {}; S.weights = S.weights || {}; S.waist = S.waist || {};
-function ensureS(){ S.foodList ||= JSON.parse(JSON.stringify(FOODS)); S.microList ||= JSON.parse(JSON.stringify(MICROS)); S.circuit ||= JSON.parse(JSON.stringify(SKILL_CIRCUIT)); }
+function ensureS(){ S.foodList ||= JSON.parse(JSON.stringify(FOODS)); S.microList ||= JSON.parse(JSON.stringify(MICROS)); S.circuit ||= JSON.parse(JSON.stringify(SKILL_CIRCUIT)); S.circuit.forEach(r => { if(r.v==null){ const d0 = SKILL_CIRCUIT.find(x=>x.k===r.k); r.v = d0 ? d0.v : 10; } }); }
 ensureS();
 let saveT; const save = () => { clearTimeout(saveT); saveT = setTimeout(()=>{ try{localStorage.setItem(KEY, JSON.stringify(S));}catch(e){toast('Storage full — export a backup!');} }, 80); };
 window.addEventListener('beforeunload', () => localStorage.setItem(KEY, JSON.stringify(S)));
@@ -710,12 +715,12 @@ function viewTrain(){
   let body = '';
   const sk = d.sk || {};
   // skill block
-  const pv = PUSH_VARS[Math.abs(diffDays(k,'2025-01-01')) % 3];
+  const pv = sk.pv || PUSH_VARS[Math.abs(diffDays(k,'2025-01-01')) % 3];
   body += `<div class="card"><div class="row sp"><div><span class="tag p">Warm-up · 10–15 min</span><h3 style="margin-top:6px">Calisthenics & skill block</h3></div>
     <button class="btn sm ${sk.cd?'pri':''}" data-act="toggle" data-p="sk.cd">${sk.cd?'✓ Done':'Mark done'}</button></div>
-    <div class="mut sm-t" style="margin:6px 0 10px">3 rounds · push-up variation today: <b class="acc">${pv}</b></div>
+    <div class="mut sm-t" style="margin:6px 0 6px">3 rounds · values are pre-filled — tap − / + if you did fewer or more. Push-up variation:</div><div class="row" style="gap:6px;margin-bottom:10px">${PUSH_VARS.map(v=>`<button class="chip ${v===pv?'on':''}" data-act="pushvar" data-v="${v}">${v}</button>`).join('')}</div>
     <table class="t"><tr><th></th><th>R1</th><th>R2</th><th>R3</th></tr>
-    ${S.circuit.map(r => `<tr><td><b>${esc(r.n)}</b> <button class="x" data-act="rmcirc" data-k="${r.k}" style="padding:0 4px">✕</button><div class="dim" style="font-size:11px">${esc(r.t)}</div></td>${[0,1,2].map(i => `<td><input type="number" inputmode="numeric" value="${esc(getPath(sk,`c.${r.k}.${i}`)??'')}" data-ch="path" data-p="sk.c.${r.k}.${i}"></td>`).join('')}</tr>`).join('')}</table>
+    ${S.circuit.map(r => `<tr><td><b>${esc(r.n)}</b>${r.k==='push'?` <span class="acc sm-t">${pv}</span>`:''} <button class="x" data-act="rmcirc" data-k="${r.k}" style="padding:0 4px">✕</button><div class="dim" style="font-size:11px">${esc(r.t)}</div></td>${[0,1,2].map(i => { const sv = getPath(sk,`c.${r.k}.${i}`), has = sv!==undefined && sv!=='' && sv!==null; return `<td><div class="stp ${has?'':'def'}"><button data-act="stp" data-k="${r.k}" data-i="${i}" data-n="-1" aria-label="minus">−</button><input type="number" inputmode="numeric" value="${has?esc(sv):r.v}" data-ch="path" data-p="sk.c.${r.k}.${i}"><button data-act="stp" data-k="${r.k}" data-i="${i}" data-n="1" aria-label="plus">+</button></div></td>`; }).join('')}</tr>`).join('')}</table>
     <div style="margin-top:8px"><span class="link" data-act="circModal">+ Add warm-up / skill move</span></div>
     <div class="sep" style="margin:14px 0 10px"></div><div class="eyebrow" style="margin-bottom:8px">Handstand prep</div>
     <div class="grid g3"><div>${chk(!!sk.wr,'Wrists','toggle','data-p="sk.wr"')}</div>
@@ -938,6 +943,7 @@ function circModal(){
   openModal(`<div class="grab"></div><h2 style="font-size:22px">Add warm-up / skill move</h2>
   <label class="f">Name</label><input id="cN" placeholder="e.g. Dips">
   <label class="f">Target (shown under the name)</label><input id="cT" placeholder="10 reps">
+  <label class="f">Default reps per round</label><input id="cV" type="number" inputmode="numeric" value="10">
   <button class="btn pri block" style="margin-top:16px" data-act="savecirc">Add to circuit</button>`);
 }
 function manageModal(w){
@@ -1060,7 +1066,9 @@ const A = {
   goTrain(){ closeModal(); UI.date = TODAY(); UI.tab = 'train'; UI.seg = 'plan'; render(); window.scrollTo(0,0); },
   dshift(el){ const n = addDays(UI.date, +el.dataset.n); if(n <= TODAY()){ UI.date = n; render(); } },
   close(){ UI.mg = null; closeModal(); },
-  toggle(el){ const d = mut(UI.tab==='home'?TODAY():UI.date), p = el.dataset.p; setPath(d, p, !getPath(d,p)); save(); render(); },
+  toggle(el){ const d = mut(UI.tab==='home'?TODAY():UI.date), p = el.dataset.p; const on = !getPath(d,p); setPath(d, p, on);
+    if(p==='sk.cd' && on){ const c = d.sk.c ||= {}; S.circuit.forEach(r => { const a = c[r.k] ||= []; for(let i=0;i<3;i++) if(a[i]===undefined || a[i]==='' || a[i]===null) a[i] = num(r.v); }); afterSet('pullup'); }
+    save(); render(); },
   steps(el){ const d = mut(TODAY()); d.st = num(d.st) + num(el.dataset.n); save(); render(); },
   prSet(){ const v = prompt('Pull-up PR (consecutive reps):', pullupPR()); if(v!==null && num(v)>0){ S.prManual = num(v); save(); render(); } },
   tickset(el){
@@ -1111,6 +1119,9 @@ const A = {
   reset(){ if(confirm('Erase ALL data in this browser? Export a backup first.') && confirm('Really erase everything?')){ S = freshState(); ensureS(); localStorage.setItem(KEY, JSON.stringify(S)); render(); toast('Reset'); } }
 };
 Object.assign(A, {
+  stp(el){ const d = mut(UI.date), k = el.dataset.k, i = +el.dataset.i, sk = d.sk ||= {}, c = sk.c ||= {}, arr = c[k] ||= [], r = S.circuit.find(x=>x.k===k);
+    const cur = (arr[i]===undefined || arr[i]==='' || arr[i]===null) ? num(r&&r.v) : num(arr[i]); arr[i] = Math.max(0, cur + num(el.dataset.n)); for(let j=0;j<arr.length;j++) if(arr[j]===undefined) arr[j] = ''; save(); if(k==='pull') afterSet('pullup'); render(); },
+  pushvar(el){ (mut(UI.date).sk ||= {}).pv = el.dataset.v; save(); render(); },
   rec(){ recModal(); },
   seg(el){ UI.seg = el.dataset.v; UI.tab = 'train'; closeModal(); render(); window.scrollTo(0,0); },
   youseg(el){ UI.youSeg = el.dataset.v; render(); },
@@ -1137,7 +1148,7 @@ Object.assign(A, {
   rmitem(el){ if(!confirm('Delete this item? Past logs are kept.')) return; const w = el.dataset.w, key = w==='food'?'foodList':'microList';
     S[key] = S[key].filter(x=>x.id!==el.dataset.id); save(); manageModal(w); render(); },
   circModal(){ circModal(); },
-  savecirc(){ const n = $('#cN').value.trim(); if(!n) return toast('Give it a name'); S.circuit.push({k:'x'+Date.now(), n, t:$('#cT').value.trim()}); save(); closeModal(); render(); },
+  savecirc(){ const n = $('#cN').value.trim(); if(!n) return toast('Give it a name'); S.circuit.push({k:'x'+Date.now(), n, t:$('#cT').value.trim(), v:num($('#cV').value)||10}); save(); closeModal(); render(); },
   rmcirc(el){ if(!confirm('Remove this move from the circuit?')) return; S.circuit = S.circuit.filter(x=>x.k!==el.dataset.k); save(); render(); },
   editex(el){ newExModal(el.dataset.id); },
   savenx(){ const n = $('#nxN').value.trim(); if(!n) return toast('Give it a name'); if(!NX.p.length) return toast('Pick at least one primary muscle');
