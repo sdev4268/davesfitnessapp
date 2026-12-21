@@ -381,7 +381,8 @@ const FOODS = [
   {id:'dal',n:'Dal',q:'1 bowl',g:12,e:'🍲'},
   {id:'curd',n:'Curd / Dahi',q:'200 g',g:8,e:'🥛'},
   {id:'sprouts',n:'Sprouts',q:'1 bowl',g:6,e:'🌱'},
-  {id:'seeds',n:'Seeds & dry fruits',q:'1 mix',g:6,e:'🥜'},
+  {id:'seeds',n:'Seed mix',q:'~114 g · 494 kcal',g:14.1,e:'🥜'},
+  {id:'seeds2',n:'Seed mix (tsp version)',q:'~382 kcal',g:9.7,e:'🥜'},
   {id:'milk',n:'Milk',q:'500 ml',g:16,e:'🍼'}
 ];
 const MICROS = [
@@ -409,7 +410,9 @@ try{ S = JSON.parse(localStorage.getItem(KEY)) || freshState(); }catch(e){ S = f
 S.settings = Object.assign({apiKey:'',model:'claude-sonnet-5-5',auto:true,pMin:120,pMax:165,steps:10000,height:180,bar:20,smith:10,plateKg:5}, S.settings||{});
 if(!S.split || S.splitV !== SPLIT_V){ S.split = JSON.parse(JSON.stringify(DEFAULT_SPLIT)); S.splitV = SPLIT_V; }
 S.custom = S.custom || []; S.insights = S.insights || {}; S.days = S.days || {}; S.weights = S.weights || {}; S.waist = S.waist || {};
-function ensureS(){ S.foodList ||= JSON.parse(JSON.stringify(FOODS)); S.microList ||= JSON.parse(JSON.stringify(MICROS)); S.absList ||= [...ABS_VIDEO]; S.circuit ||= JSON.parse(JSON.stringify(SKILL_CIRCUIT)); S.circuit.forEach(r => { if(r.v==null){ const d0 = SKILL_CIRCUIT.find(x=>x.k===r.k); r.v = d0 ? d0.v : 10; } }); }
+function ensureS(){ S.foodList ||= JSON.parse(JSON.stringify(FOODS)); S.microList ||= JSON.parse(JSON.stringify(MICROS)); S.absList ||= [...ABS_VIDEO]; if(S.seedV!==2){ S.seedV = 2; const sd = S.foodList.find(f=>f.id==='seeds'); if(sd && sd.g===6){ sd.n='Seed mix'; sd.q='~114 g · 494 kcal'; sd.g=14.1; }
+    if(!S.foodList.some(f=>f.id==='seeds2')) S.foodList.push({id:'seeds2',n:'Seed mix (tsp version)',q:'~382 kcal',g:9.7,e:'🥜'}); }
+  S.circuit ||= JSON.parse(JSON.stringify(SKILL_CIRCUIT)); S.circuit.forEach(r => { if(r.v==null){ const d0 = SKILL_CIRCUIT.find(x=>x.k===r.k); r.v = d0 ? d0.v : 10; } }); }
 ensureS();
 let saveT; const save = () => { clearTimeout(saveT); saveT = setTimeout(()=>{ try{localStorage.setItem(KEY, JSON.stringify(S));}catch(e){toast('Storage full — export a backup!');} }, 80); };
 window.addEventListener('beforeunload', () => localStorage.setItem(KEY, JSON.stringify(S)));
@@ -445,7 +448,7 @@ const loadInfo = ex => ex.eq==='Smith Machine' ? {h:'kg / side', u:' / side', lo
 const totalLoad = (ex, k) => { const L = loadInfo(ex), v = num(k); return v>0 ? v*L.mult+L.add : (isBar(ex) ? L.add : 0); };
 const volumeOf = d => loggedEx(d).reduce((a,id)=>{ const ex = exById(id); return a + setsOf(d,id).reduce((x,s)=> x + num(s.r) * (ex && ex.t==='w' ? (totalLoad(ex,s.k)||1) : (num(s.k)||1)), 0); }, 0);
 const skillDone = d => !!(d.sk && (d.sk.cd || Object.values(d.sk.c||{}).some(a=>(a||[]).some(v=>num(v)>0)) || num(d.sk.pike)>0 || d.sk.wr));
-const runDone = d => num((d.run||{}).km) > 0;
+const runDone = d => num((d.run||{}).km) > 0 || !!(d.run||{}).ok;
 const liftDone = d => loggedEx(d).length > 0;
 const planOf = k => PLAN[dow(k)];
 const mainDone = k => { const d = getDay(k), p = planOf(k); return p.k==='rest' ? !!d.rest : p.k==='run' ? runDone(d) : liftDone(d); };
@@ -716,8 +719,8 @@ function viewHome(){
       <div class="row" style="margin-top:10px"><button class="btn sm" data-act="steps" data-n="1000">+1k</button><button class="btn sm" data-act="steps" data-n="2500">+2.5k</button><button class="btn sm" data-act="stepsModal">Set total</button></div></div></div>
 
   <div class="card" style="margin-bottom:12px"><h3 style="margin-bottom:10px">Today's checklist</h3><div class="col" style="gap:8px">
-    ${chk(skillDone(d),'Skill block (10–15 min)','goday" data-tab="train','data-k="'+t+'"','Circuit · handstand prep')}
-    ${p.k==='rest'?chk(!!d.rest,'Recovery / mobility','toggle','data-p="rest"','Walk, stretch, wrists, hips'):p.k==='run'?chk(runDone(d),'10 km run'+(runDone(d)?' · '+d.run.km+' km':''),'goday" data-tab="train','data-k="'+t+'"','Target ~60 min'):chk(liftDone(d),p.n+' workout','goday" data-tab="train','data-k="'+t+'"',loggedEx(d).length+'/'+exs.length+' exercises logged')}
+    ${chk(skillDone(d),'Skill block (10–15 min)','toggle','data-p="sk.cd"','Tap to tick / untick')}
+    ${p.k==='rest'?chk(!!d.rest,'Recovery / mobility','toggle','data-p="rest"','Walk, stretch, wrists, hips'):p.k==='run'?chk(runDone(d),'Run'+(num((d.run||{}).km)>0?' · '+d.run.km+' km':''),'toggle','data-p="run.ok"','Tap to tick / untick · log distance in Train'):chk(liftDone(d),p.n+' workout','goday" data-tab="train','data-k="'+t+'"',loggedEx(d).length+'/'+exs.length+' exercises logged')}
     ${chk(!!d.abs,'10-min ab session','toggle','data-p="abs"','Post-workout core')}
     ${chk(pr>=pMin,'Protein ≥ '+pMin+' g','tab" data-t="fuel','',pr+' g so far')}
     ${chk(steps>=sT,sT.toLocaleString()+' steps','stepsModal','',steps.toLocaleString()+' so far')}
@@ -768,6 +771,8 @@ function viewTrain(){
       <div class="grid g2" style="margin-top:8px"><div><label class="f">Distance (km)</label><input type="number" step="0.1" inputmode="decimal" placeholder="10" value="${esc(rn.km??'')}" data-ch="path" data-p="run.km"></div>
       <div><label class="f">Time (min)</label><input type="number" inputmode="numeric" placeholder="60" value="${esc(rn.min??'')}" data-ch="path" data-p="run.min"></div></div>
       ${pace?`<div class="hint" style="margin-top:10px">Pace <b>${pace} min/km</b>${num(rn.km)>=10?' · 10 km ✅ Now eat a heavy recovery meal.':''}</div>`:''}
+      <div style="margin-top:10px">${chk(runDone(d),'Run done','toggle','data-p="run.ok"','Tick when finished — or just enter the distance you managed (partial runs count)')}</div>
+      ${num(rn.km)>0&&num(rn.km)<10?`<div class="hint" style="margin-top:10px">Did <b>${rn.km} km</b> of the planned 10 (${Math.round(num(rn.km)*10)}%) — still counts. Build up next week.</div>`:''}
       <div style="margin-top:10px">${figSVG(exById('run'),{cls:'width:100%;max-height:120px'})}</div></div>`;
   } else {
     const ids = dayExIds(k);
@@ -784,6 +789,7 @@ function viewTrain(){
     <button class="btn sm ${d.abs?'pri':''}" data-act="toggle" data-p="abs">${d.abs?'✓ Done':'Mark done'}</button></div>
     <div class="mut sm-t" style="margin:6px 0 10px">40 s work · 20 s rest per move. Tap a move to see the form.</div>
     <div class="grid g2">${S.absList.map((id,i) => { const e = exById(id); return e ? `<div class="card" style="padding:8px;cursor:pointer;background:var(--bg2)" data-act="exinfo" data-id="${id}"><div class="thumb" style="width:100%;height:70px">${figSVG(e)}</div><b class="sm-t" style="display:block;margin-top:6px"><span class="acc">${i+1}.</span> ${esc(e.n)}</b></div>` : ''; }).join('')}</div>
+    <div class="row" style="margin-top:10px"><span class="mut sm-t" style="flex:1">Minutes actually done (partial is fine)</span><input type="number" inputmode="numeric" style="width:84px" placeholder="10" value="${esc(d.absMin??'')}" data-ch="path" data-p="absMin"></div>
     <button class="btn pri block" style="margin-top:12px" data-act="absStart">▶ Start guided session</button></div>`;
 
   body += `<div class="card"><label class="f" style="margin-top:0">Session notes</label><textarea rows="2" placeholder="Felt strong, shoulder tight, slept 6h…" data-ch="path" data-p="note">${esc(d.note||'')}</textarea></div>`;
@@ -929,7 +935,7 @@ const pickList = (q, ids) => allEx().filter(e => !ids.includes(e.id) && (!q || e
 let AT = null, LASTCHG = 0;
 function absStart(){
   const ids = S.absList.filter(id => exById(id)); if(!ids.length) return toast('No ab moves in routine');
-  AT = {ids, i:0, ph:'work', t:40, paused:false, iv:null};
+  AT = {start:Date.now(), ids, i:0, ph:'work', t:40, paused:false, iv:null};
   openModal(`<div class="grab"></div><div class="row sp"><span class="tag p" id="atPh">WORK</span><span class="mut sm-t" id="atN"></span></div>
    <div class="card" style="padding:6px;margin:10px 0;background:linear-gradient(#fff,#f1f2f6)"><div id="atFig"></div></div>
    <h2 id="atName" style="font-size:24px;text-align:center"></h2>
@@ -954,7 +960,7 @@ function absTick(){
   }
   absDraw();
 }
-function absFinish(){ if(AT && AT.iv) clearInterval(AT.iv); AT = null; mut(UI.date).abs = true; save(); closeModal(); render(); toast('Core routine complete 🔥'); }
+function absFinish(){ if(AT && AT.iv) clearInterval(AT.iv); AT = null; const dd = mut(UI.date); dd.abs = true; dd.absMin = 10; save(); closeModal(); render(); toast('Core routine complete 🔥'); }
 let NX = {p:[],s:[],id:null};
 function newExModal(id){
   const ed = id ? S.custom.find(e=>e.id===id) : null;
@@ -1143,8 +1149,15 @@ const A = {
   goTrain(){ closeModal(); UI.date = TODAY(); UI.tab = 'train'; UI.seg = 'plan'; render(); window.scrollTo(0,0); },
   dshift(el){ const n = addDays(UI.date, +el.dataset.n); if(n <= TODAY()){ UI.date = n; render(); } },
   close(){ UI.mg = null; closeModal(); },
-  toggle(el){ const d = mut(UI.tab==='home'?TODAY():UI.date), p = el.dataset.p; const on = !getPath(d,p); setPath(d, p, on);
-    if(p==='sk.cd' && on){ const c = d.sk.c ||= {}; S.circuit.forEach(r => { const a = c[r.k] ||= []; for(let i=0;i<3;i++) if(a[i]===undefined || a[i]==='' || a[i]===null) a[i] = num(r.v); }); afterSet('pullup'); }
+  toggle(el){ const d = mut(UI.tab==='home'?TODAY():UI.date), p = el.dataset.p;
+    if(p==='run.ok'){ const on = !runDone(d); (d.run ||= {}).ok = on; if(!on){ d.run.km = ''; d.run.min = ''; } save(); render(); return; }
+    if(p==='sk.cd'){ const on = !skillDone(d), sk = d.sk ||= {}, c = sk.c ||= {}; sk.auto ||= [];
+      if(on){ sk.cd = true; S.circuit.forEach(r => { const a = c[r.k] ||= []; for(let i=0;i<3;i++) if(a[i]===undefined || a[i]==='' || a[i]===null){ a[i] = num(r.v); sk.auto.push(r.k+'.'+i); } }); afterSet('pullup'); }
+      else { const typed = Object.entries(c).some(([k,a]) => (a||[]).some((v,i) => num(v)>0 && !sk.auto.includes(k+'.'+i))) || num(sk.pike)>0 || num(sk.ww)>0;
+        if(typed && !confirm('Untick the skill block? This clears the rounds and holds you entered today.')) return;
+        d.sk = {}; }
+      save(); render(); return; }
+    const on = !getPath(d,p); setPath(d, p, on);
     save(); render(); },
   steps(el){ const d = mut(TODAY()); d.st = num(d.st) + num(el.dataset.n); save(); render(); },
   prSet(){ const v = prompt('Pull-up PR (consecutive reps):', pullupPR()); if(v!==null && num(v)>0){ S.prManual = num(v); save(); render(); } },
@@ -1212,9 +1225,9 @@ Object.assign(A, {
   absStart(){ absStart(); },
   atpause(el){ if(!AT) return; AT.paused = !AT.paused; el.textContent = AT.paused ? 'Resume' : 'Pause'; },
   atskip(){ if(!AT) return; AT.t = 1; absTick(); },
-  atend(){ closeModal(); },
+  atend(){ if(AT){ const m = Math.round((Date.now()-AT.start)/60000); if(m>0){ mut(UI.date).absMin = m; save(); toast(`Logged ${m} min of core — tick Done if that counts`); } } closeModal(); render(); },
   stp(el){ const d = mut(UI.date), k = el.dataset.k, i = +el.dataset.i, sk = d.sk ||= {}, c = sk.c ||= {}, arr = c[k] ||= [], r = S.circuit.find(x=>x.k===k);
-    const cur = (arr[i]===undefined || arr[i]==='' || arr[i]===null) ? num(r&&r.v) : num(arr[i]); arr[i] = Math.max(0, cur + num(el.dataset.n)); for(let j=0;j<arr.length;j++) if(arr[j]===undefined) arr[j] = ''; save(); if(k==='pull') afterSet('pullup'); render(); },
+    const cur = (arr[i]===undefined || arr[i]==='' || arr[i]===null) ? num(r&&r.v) : num(arr[i]); arr[i] = Math.max(0, cur + num(el.dataset.n)); if(sk.auto) sk.auto = sk.auto.filter(x => x !== k+'.'+i); for(let j=0;j<arr.length;j++) if(arr[j]===undefined) arr[j] = ''; save(); if(k==='pull') afterSet('pullup'); render(); },
   pushvar(el){ (mut(UI.date).sk ||= {}).pv = el.dataset.v; save(); render(); },
   rec(){ recModal(); },
   seg(el){ UI.seg = el.dataset.v; UI.tab = 'train'; closeModal(); render(); window.scrollTo(0,0); },
