@@ -401,12 +401,12 @@ const KEY = 'forge.v1';
 function freshState(){
   const t = TODAY();
   return {v:1, days:{}, weights:{[t]:76}, waist:{[t]:30}, prManual:6, custom:[], split:JSON.parse(JSON.stringify(DEFAULT_SPLIT)),
-    settings:{apiKey:'', model:'claude-sonnet-5-5', auto:true, pMin:120, pMax:165, steps:10000, height:180, bar:20, smith:10},
+    settings:{apiKey:'', model:'claude-sonnet-5-5', auto:true, pMin:120, pMax:165, steps:10000, height:180, bar:20, smith:10, plateKg:5},
     insights:{}};
 }
 let S;
 try{ S = JSON.parse(localStorage.getItem(KEY)) || freshState(); }catch(e){ S = freshState(); }
-S.settings = Object.assign({apiKey:'',model:'claude-sonnet-5-5',auto:true,pMin:120,pMax:165,steps:10000,height:180,bar:20,smith:10}, S.settings||{});
+S.settings = Object.assign({apiKey:'',model:'claude-sonnet-5-5',auto:true,pMin:120,pMax:165,steps:10000,height:180,bar:20,smith:10,plateKg:5}, S.settings||{});
 if(!S.split || S.splitV !== SPLIT_V){ S.split = JSON.parse(JSON.stringify(DEFAULT_SPLIT)); S.splitV = SPLIT_V; }
 S.custom = S.custom || []; S.insights = S.insights || {}; S.days = S.days || {}; S.weights = S.weights || {}; S.waist = S.waist || {};
 function ensureS(){ S.foodList ||= JSON.parse(JSON.stringify(FOODS)); S.microList ||= JSON.parse(JSON.stringify(MICROS)); S.absList ||= [...ABS_VIDEO]; S.circuit ||= JSON.parse(JSON.stringify(SKILL_CIRCUIT)); S.circuit.forEach(r => { if(r.v==null){ const d0 = SKILL_CIRCUIT.find(x=>x.k===r.k); r.v = d0 ? d0.v : 10; } }); }
@@ -440,6 +440,7 @@ const isBar = ex => ex.eq==='Barbell' || ex.eq==='Smith Machine';
 const loadInfo = ex => ex.eq==='Smith Machine' ? {h:'kg / side', u:' / side', long:'plates on ONE side only (Smith bar not included)', mult:2, add:num((S.smithBar||{})[ex.id] ?? S.settings.smith)}
   : ex.eq==='Dumbbell' ? {h:'kg / hand', u:' / hand', long:'each hand', mult:2, add:0}
   : ex.eq==='Barbell' ? {h:'kg / side', u:' / side', long:'plates on ONE side only (bar not included)', mult:2, add:num(S.settings.bar)}
+  : (ex.eq==='Cable' || ex.eq==='Machine') ? (() => { const pk = num((S.plateKg||{})[ex.id] ?? S.settings.plateKg) || 1; return {h:'plates', u:' plates', long:'stack plates (pin position, use .5 for a half plate)', mult:pk, add:0, plates:true, pk}; })()
   : {h:'kg total', u:' total', long:'total weight', mult:1, add:0};
 const totalLoad = (ex, k) => { const L = loadInfo(ex), v = num(k); return v>0 ? v*L.mult+L.add : (isBar(ex) ? L.add : 0); };
 const volumeOf = d => loggedEx(d).reduce((a,id)=>{ const ex = exById(id); return a + setsOf(d,id).reduce((x,s)=> x + num(s.r) * (ex && ex.t==='w' ? (totalLoad(ex,s.k)||1) : (num(s.k)||1)), 0); }, 0);
@@ -459,14 +460,14 @@ function lastSession(id, before){
 }
 const BM = {curl:{k:0,r:10,txt:'Your benchmark: <b>20 kg total</b> (the bar only, 0 per side). Strict 2–3s lowering.'},dbcurl:{k:10,r:10,nx:12.5},hammer:{k:10,r:10,nx:12.5}};
 function suggest(ex, last){
-  const U = loadInfo(ex).u;
-  if(!last && BM[ex.id]){ const b = BM[ex.id]; return {txt:b.txt || `Your benchmark: <b>${b.k} kg${U}</b>${b.nx?` → next milestone <b>${b.nx} kg${U}</b>`:''}. Strict 2–3s lowering.`, r:b.r, k:b.k}; }
+  const L0 = loadInfo(ex), U = L0.u, KU = L0.plates ? ' plates' : ' kg'+U;
+  if(!last && BM[ex.id]){ const b = BM[ex.id]; return {txt:b.txt || `Your benchmark: <b>${b.k} ${KU}</b>${b.nx?` → next milestone <b>${b.nx} ${KU}</b>`:''}. Strict 2–3s lowering.`, r:b.r, k:b.k}; }
   if(!last) return {txt: ex.t==='w' ? `First log — choose a load for ~${ex.reps[0]+1} clean reps with 2 in reserve (${loadInfo(ex).long}).` : `First log — aim for ${ex.reps[0]}+ ${ex.t==='t'?'seconds':'reps'}, controlled.`, r:'', k:''};
   const top = last.sets.reduce((a,b)=> (b.k>a.k || (b.k===a.k && b.r>a.r)) ? b : a);
   const hit = last.sets.every(s => s.r >= ex.reps[1]);
   if(ex.t==='w'){
-    if(hit){ const nk = r1(top.k + (isBar(ex)?1.25:2.5)); return {txt:`All sets hit ${ex.reps[1]}. <b>Level up → ${nk} kg${U} × ${ex.reps[0]}+</b>`, r:ex.reps[0], k:nk}; }
-    return {txt:`Last: ${top.k} kg${U} × ${top.r}. <b>Beat it → ${top.k} kg${U} × ${top.r+1}</b> (target ${ex.reps[1]} on every set)`, r:top.r+1, k:top.k};
+    if(hit){ const nk = r1(top.k + (L0.plates?1:isBar(ex)?1.25:2.5)); return {txt:`All sets hit ${ex.reps[1]}. <b>Level up → ${nk} ${KU} × ${ex.reps[0]}+</b>`, r:ex.reps[0], k:nk}; }
+    return {txt:`Last: ${top.k} ${KU} × ${top.r}. <b>Beat it → ${top.k} ${KU} × ${top.r+1}</b> (target ${ex.reps[1]} on every set)`, r:top.r+1, k:top.k};
   }
   if(ex.t==='t') return {txt:`Last best hold: ${top.r}s. <b>Aim for ${top.r+5}s</b>`, r:top.r+5, k:''};
   if(hit) return {txt:`All sets hit ${ex.reps[1]}. <b>Progress: add load/harder variant or +2 reps</b>`, r:top.r+2, k:top.k||''};
@@ -794,6 +795,7 @@ function viewTrain(){
 function totTxt(ex, arr){
   const L = loadInfo(ex), s = [...(arr||[])].reverse().find(x => num(x.r) > 0 && x.d!==false); if(!s && !isBar(ex)) return '';
   const k = s ? num(s.k) : 0, tot = totalLoad(ex, k);
+  if(L.plates) return s ? `Latest set: ${k} plates × ${L.pk} kg ≈ <b>${tot} kg</b> total.` : '';
   if(ex.eq==='Dumbbell') return s ? `Latest set: 2 × ${k} = <b>${tot} kg</b> total.` : '';
   if(isBar(ex)) return `Latest set: 2 × ${k} + ${L.add} kg ${ex.eq==='Smith Machine'?'Smith bar':'bar'} = <b>${tot} kg</b> total.`;
   return '';
@@ -819,6 +821,7 @@ function exCard(id, k){
     <div class="hint">${sg.txt}${last?` <span class="dim">(${fmtDate(last.k,{day:'numeric',month:'short'})})</span>`:''}</div>
     <div class="sets"><div class="h">#</div><div class="h">${kgLab||' '}</div><div class="h">${unit}</div><div class="h">log</div>${rows}</div>
     ${ex.t==='w'?`<div class="dim sm-t">Enter <b>${loadInfo(ex).long}</b>. <span id="tot-${id}">${totTxt(ex,arr)}</span></div>`:''}
+    ${loadInfo(ex).plates?`<div class="row sm-t" style="gap:6px"><span class="mut">1 plate ≈</span><input type="number" step="0.5" inputmode="decimal" style="width:76px;padding:6px 8px" value="${loadInfo(ex).pk}" data-ch="platekg" data-id="${id}"><span class="mut">kg</span></div>`:''}
     ${ex.eq==='Smith Machine'?`<div class="row sm-t" style="gap:6px"><span class="mut">Smith bar:</span>${[5,10,15].map(n=>`<button class="chip ${loadInfo(ex).add===n?'on':''}" data-act="smbar" data-id="${id}" data-n="${n}">${n} kg</button>`).join('')}</div>`:''}
     <div class="row sp"><button class="btn sm ghost" data-act="addset" data-ex="${id}">+ Set</button><span class="dim" style="font-size:11.5px">⏱ 2–3s lowering · full range</span></div></div>`;
 }
@@ -1055,6 +1058,7 @@ function viewSettings(){
     <div><label class="f">Protein min (g)</label><input type="number" data-ch="cfg" data-s="pMin" value="${s.pMin}"></div>
     <div><label class="f">Protein max (g)</label><input type="number" data-ch="cfg" data-s="pMax" value="${s.pMax}"></div>
     <div><label class="f">Barbell bar weight (kg)</label><input type="number" step="0.5" data-ch="cfg" data-s="bar" value="${s.bar}"></div>
+    <div><label class="f">Kg per cable/machine plate</label><input type="number" step="0.5" data-ch="cfg" data-s="plateKg" value="${s.plateKg}"></div>
     <div><label class="f">Smith machine bar (kg)</label><input type="number" step="0.5" data-ch="cfg" data-s="smith" value="${s.smith}"></div>
     <div><label class="f">Daily steps</label><input type="number" data-ch="cfg" data-s="steps" value="${s.steps}"></div>
     <div><label class="f">Pull-up PR (manual)</label><input type="number" data-ch="pr" value="${S.prManual}"></div></div></div>
@@ -1108,7 +1112,7 @@ function localInsight(){
 function digest(){
   const t = TODAY(), days = [];
   for(let i=13;i>=0;i--){ const k = addDays(t,-i), d = getDay(k), p = planOf(k);
-    const w = {}; loggedEx(d).forEach(id => w[(exById(id)?.n||id) + (exById(id)&&exById(id).t==='w' ? ` (kg${loadInfo(exById(id)).u})` : '')] = setsOf(d,id).map(s=>`${num(s.k)||'BW'}x${s.r}`).join(','));
+    const w = {}; loggedEx(d).forEach(id => w[(exById(id)?.n||id) + (exById(id)&&exById(id).t==='w' ? ` (${loadInfo(exById(id)).plates?'stack plates, ~'+loadInfo(exById(id)).pk+' kg each':'kg'+loadInfo(exById(id)).u})` : '')] = setsOf(d,id).map(s=>`${num(s.k)||'BW'}x${s.r}`).join(','));
     days.push({date:k, day:DN[dow(k)], planned:p.n, workout:w, run:d.run||undefined, skill:skillDone(d)?{circuit:(d.sk||{}).c, pikeHoldSec:(d.sk||{}).pike, wallWalks:(d.sk||{}).ww, wrists:!!(d.sk||{}).wr}:undefined, abs:!!d.abs, proteinG:proteinOf(d), steps:num(d.st)||undefined, micros:Object.keys(d.mic||{}).length}); }
   return JSON.stringify({today:t, proteinTargetG:[S.settings.pMin,S.settings.pMax], stepGoal:S.settings.steps, weights:Object.fromEntries(Object.entries(S.weights).sort().slice(-12)), waistInches:Object.fromEntries(Object.entries(S.waist).sort().slice(-6)), pullUpPR:pullupPR(), last14Days:days});
 }
@@ -1263,6 +1267,7 @@ document.addEventListener('change', e => {
   else if(ch==='steps'){ mut(TODAY()).st = num(el.value); save(); render(); }
   else if(ch==='weight'){ const v = num(el.value); if(v>0){ S.weights[TODAY()] = v; save(); render(); toast('Weight logged'); } }
   else if(ch==='waist'){ const v = num(el.value); if(v>0){ S.waist[TODAY()] = v; save(); render(); toast('Waist logged'); } }
+  else if(ch==='platekg'){ (S.plateKg ||= {})[el.dataset.id] = num(el.value) || 1; save(); const ex = exById(el.dataset.id), tt = $('#tot-'+el.dataset.id); if(tt) tt.innerHTML = totTxt(ex, (getDay(UI.date).w||{})[el.dataset.id]); }
   else if(ch==='cfg'){ S.settings[el.dataset.s] = num(el.value) || S.settings[el.dataset.s]; save(); }
   else if(ch==='pr'){ S.prManual = num(el.value); save(); }
 });
