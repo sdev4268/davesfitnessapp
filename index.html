@@ -187,6 +187,12 @@ label.f{display:block;font-size:12px;letter-spacing:.04em;text-transform:upperca
 .stp button:active{background:#fff4ee}
 .stp input{border:0;border-radius:0;padding:8px 0;font-size:15px;width:100%;text-align:center;font-weight:800;min-width:0;box-shadow:none!important;background:transparent}
 .stp.def input{color:var(--dim)}
+.sw{display:inline-block;width:44px;height:44px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px var(--line2);position:relative;overflow:hidden;flex:none}
+.sw.on{box-shadow:0 0 0 3px var(--acc)}
+.sw i{position:absolute;left:0;right:0;top:0;height:30%}
+.swrow{display:flex;flex-wrap:wrap;gap:10px}
+.swb{display:flex;flex-direction:column;align-items:center;gap:3px;width:72px;text-align:center}
+.swb b{font-size:11.5px;line-height:1.15}.swb small{font-size:10.5px;color:var(--dim)}
 </style>
 
 </head>
@@ -389,6 +395,14 @@ const MICROS = [
   {id:'banana',n:'Banana',e:'🍌'},{id:'apple',n:'Apple',e:'🍎'},{id:'pomegranate',n:'Pomegranate',e:'💎'},
   {id:'beet',n:'Beetroot (½)',e:'🟣'},{id:'amla',n:'Raw amla',e:'🟢'},{id:'damla',n:'Dried amla',e:'🟤'},{id:'currice',n:'Curd rice (opt.)',e:'🍚',opt:true}
 ];
+const CATS = {vest:{n:'Vests',s:'vest'}, tank:{n:'Tank tops',s:'tank top'}, tee:{n:'T-shirts',s:'t-shirt'}, shorts:{n:'Shorts',s:'shorts',bottom:true}, lower:{n:'Lowers',s:'lowers',bottom:true}};
+const SEED_WARDROBE = [
+  {id:'vest-white',cat:'vest',n:'White',hex:'#f5f5f5'},{id:'vest-black',cat:'vest',n:'Black',hex:'#1c1c1f'},
+  {id:'tank-blue',cat:'tank',n:'Deep blue',hex:'#1e3a8a'},{id:'tank-black',cat:'tank',n:'Black',hex:'#1c1c1f'},{id:'tank-white',cat:'tank',n:'White',hex:'#f5f5f5'},
+  {id:'tee-black',cat:'tee',n:'Black',hex:'#1c1c1f'},{id:'tee-red',cat:'tee',n:'Red',hex:'#d62839'},{id:'tee-lilac',cat:'tee',n:'Lilac',hex:'#b8a1ea'},{id:'tee-blue',cat:'tee',n:'Blue, white shoulder straps',hex:'#2563eb',acc:'#ffffff'},
+  {id:'shorts-green',cat:'shorts',n:'Green',hex:'#2f9e5b'},{id:'shorts-beige',cat:'shorts',n:'Beige',hex:'#d8c3a0'},
+  {id:'lower-black',cat:'lower',n:'Black',hex:'#1c1c1f'},{id:'lower-grey',cat:'lower',n:'Grey',hex:'#8e939e'},{id:'lower-blue',cat:'lower',n:'Blue',hex:'#2f5fd0'}
+];
 const MEALS = ['Breakfast','Lunch','4 PM','Dinner','Night'];
 const SKILL_CIRCUIT = [
   {k:'pull',n:'Pull-ups',t:'5–6+',v:5},{k:'push',n:'Push-ups',t:'15',v:15},{k:'sq',n:'BW Squats',t:'15',v:15},{k:'halo',n:'Hammer Halos',t:'10 kg · 10/dir',v:10}
@@ -412,6 +426,7 @@ if(!S.split || S.splitV !== SPLIT_V){ S.split = JSON.parse(JSON.stringify(DEFAUL
 S.custom = S.custom || []; S.insights = S.insights || {}; S.days = S.days || {}; S.weights = S.weights || {}; S.waist = S.waist || {};
 function ensureS(){ S.foodList ||= JSON.parse(JSON.stringify(FOODS)); S.microList ||= JSON.parse(JSON.stringify(MICROS)); S.absList ||= [...ABS_VIDEO]; if(S.seedV!==2){ S.seedV = 2; const sd = S.foodList.find(f=>f.id==='seeds'); if(sd && sd.g===6){ sd.n='Seed mix'; sd.q='~114 g · 494 kcal'; sd.g=14.1; }
     if(!S.foodList.some(f=>f.id==='seeds2')) S.foodList.push({id:'seeds2',n:'Seed mix (tsp version)',q:'~382 kcal',g:9.7,e:'🥜'}); }
+  S.wardrobe ||= JSON.parse(JSON.stringify(SEED_WARDROBE));
   S.circuit ||= JSON.parse(JSON.stringify(SKILL_CIRCUIT)); S.circuit.forEach(r => { if(r.v==null){ const d0 = SKILL_CIRCUIT.find(x=>x.k===r.k); r.v = d0 ? d0.v : 10; } }); }
 ensureS();
 let saveT; const save = () => { clearTimeout(saveT); saveT = setTimeout(()=>{ try{localStorage.setItem(KEY, JSON.stringify(S));}catch(e){toast('Storage full — export a backup!');} }, 80); };
@@ -640,6 +655,68 @@ function dateNav(){
   <button class="btn sm" data-act="dshift" data-n="1" ${isT?'disabled style="opacity:.3"':''}>${ic('right','ic" style="width:16px;height:16px')}</button></div>`;
 }
 
+/* ---------- outfit of the day ---------- */
+const shade = (hex, a) => { const n = parseInt(hex.slice(1),16), f = 1-a; return '#'+[(n>>16)&255,(n>>8)&255,n&255].map(v=>Math.round(v*f).toString(16).padStart(2,'0')).join(''); };
+const wearById = id => S.wardrobe.find(w => w.id === id);
+const wearName = w => w ? `${w.n} ${CATS[w.cat].s}` : '';
+function fitText(d){ const f = d.fit || {}, a = wearById(f.top), b = wearById(f.bot); return [a&&wearName(a), b&&wearName(b)].filter(Boolean).join(' + '); }
+function outfitSVG(top, bot, style=''){
+  const g = (w, parts) => { const c = w.hex, st = shade(w.hex,.3); return parts.map(x => `<path d="${x}" fill="${c}" stroke="${st}" stroke-width="1.4" stroke-linejoin="round"/>`).join(''); };
+  let o = `<svg viewBox="0 0 120 240" style="${style}"><circle cx="60" cy="20" r="13" fill="#e6e7ec" stroke="#d2d4dc"/><rect x="54" y="30" width="12" height="10" rx="3" fill="#e6e7ec"/>
+  <path d="M34 44Q60 36 86 44L82 100Q80 118 76 130L44 130Q40 118 38 100Z" fill="#e6e7ec"/>
+  <rect x="20" y="46" width="15" height="42" rx="7.5" fill="#e6e7ec"/><rect x="85" y="46" width="15" height="42" rx="7.5" fill="#e6e7ec"/><rect x="16" y="86" width="13" height="46" rx="6.5" fill="#e6e7ec"/><rect x="91" y="86" width="13" height="46" rx="6.5" fill="#e6e7ec"/>
+  <rect x="41" y="128" width="18" height="64" rx="9" fill="#e6e7ec"/><rect x="61" y="128" width="18" height="64" rx="9" fill="#e6e7ec"/><rect x="42" y="188" width="14" height="48" rx="7" fill="#e6e7ec"/><rect x="64" y="188" width="14" height="48" rx="7" fill="#e6e7ec"/>`;
+  if(bot){ if(bot.cat==='shorts') o += g(bot,['M41 123 L79 123 L81 160 L61.5 160 L60 142 L58.5 160 L39 160 Z']) + `<rect x="41" y="121" width="38" height="6" rx="2" fill="${shade(bot.hex,.15)}"/>`;
+    else o += g(bot,['M41 123 L79 123 L80 232 L62.5 232 L60 146 L57.5 232 L40 232 Z']) + `<rect x="41" y="121" width="38" height="6" rx="2" fill="${shade(bot.hex,.15)}"/><rect x="40" y="226" width="17.5" height="6" rx="2" fill="${shade(bot.hex,.2)}"/><rect x="62.5" y="226" width="17.5" height="6" rx="2" fill="${shade(bot.hex,.2)}"/>`; }
+  if(top){
+    const P = {vest:['M45 42 L53 41 Q60 57 67 41 L75 42 L78 58 Q72 70 76 124 L44 124 Q48 70 42 58 Z'],
+      tank:['M38 44 L50 42 Q60 62 70 42 L82 44 L82 62 Q76 74 80 126 L40 126 Q44 74 38 62 Z'],
+      tee:['M34 46 L50 41 Q60 54 70 41 L86 46 L98 74 L83 82 L78 70 L80 126 L40 126 L42 70 L37 82 L22 74 Z']}[top.cat];
+    o += g(top, P);
+    if(top.acc){ const bands = {tee:['M34 46 L50 41 L53 50 L37 57 Z','M86 46 L70 41 L67 50 L83 57 Z'], tank:['M38 44 L50 42 L52 50 L38 54 Z','M82 44 L70 42 L68 50 L82 54 Z'], vest:['M45 42 L53 41 L55 49 L45 51 Z','M75 42 L67 41 L65 49 L75 51 Z']}[top.cat];
+      o += bands.map(x => `<path d="${x}" fill="${top.acc}" stroke="${shade(top.acc,.3)}" stroke-width="1.2"/>`).join(''); } }
+  return o + '</svg>';
+}
+function lastWorn(id){ const ks = Object.keys(S.days).filter(k => { const f = S.days[k].fit; return f && (f.top===id || f.bot===id); }).sort(); return ks.length ? ks[ks.length-1] : null; }
+function outfitCard(){
+  const t = TODAY(), d = getDay(t), f = d.fit || {}, top = wearById(f.top), bot = wearById(f.bot), txt = fitText(d);
+  return `<div class="card" style="margin-bottom:12px"><div class="row" style="gap:14px;align-items:center"><div data-act="fit" style="width:72px;flex:none;cursor:pointer">${outfitSVG(top,bot,'width:100%;display:block')}</div>
+    <div style="flex:1;min-width:0"><div class="eyebrow">Outfit of the day</div><div style="font-weight:700;margin:4px 0 8px">${txt ? esc(txt) : 'Pick today\'s gym fit'}</div>
+    <div class="row wrapf" style="gap:8px"><button class="btn sm pri" data-act="fit">${txt?'Change':'Choose'}</button><button class="btn sm" data-act="fitshuffle">🎲 Surprise me</button></div></div></div></div>`;
+}
+let FD = null, WR_FROM = 'fit';
+function fitBody(){
+  const d = getDay(FD), f = d.fit || {}, top = wearById(f.top), bot = wearById(f.bot);
+  const sw = (w, role) => { const last = lastWorn(w.id), ago = last ? diffDays(TODAY(), last) : null, on = f.top===w.id || f.bot===w.id;
+    return `<button class="swb" data-act="fitpick" data-r="${role}" data-id="${w.id}"><span class="sw ${on?'on':''}" style="background:${w.hex}">${w.acc?`<i style="background:${w.acc}"></i>`:''}</span><b>${esc(w.n)}</b><small>${ago===null?'new':ago===0?'today':ago+'d ago'}</small></button>`; };
+  const sect = (bottom) => Object.entries(CATS).filter(([k,c]) => !!c.bottom === bottom).map(([k,c]) => `<div class="eyebrow" style="margin:12px 0 6px">${c.n}</div><div class="swrow">${S.wardrobe.filter(w=>w.cat===k).map(w=>sw(w,bottom?'bot':'top')).join('') || '<span class="dim sm-t">none yet</span>'}</div>`).join('');
+  return `<div class="row" style="gap:14px"><div style="width:96px;flex:none;background:linear-gradient(#fff,#f1f2f6);border-radius:14px;padding:6px;border:1px solid var(--line)">${outfitSVG(top,bot,'width:100%;display:block')}</div>
+    <div style="flex:1"><div class="mut sm-t">${fmtDate(FD,{weekday:'long',day:'numeric',month:'short'})}</div><div style="font-weight:800;font-size:17px;margin:4px 0 10px">${fitText(d) ? esc(fitText(d)) : 'Nothing chosen'}</div>
+    <div class="row wrapf" style="gap:6px"><button class="btn sm" data-act="fitshuffle" data-fd="1">🎲 Shuffle</button><button class="btn sm" data-act="fitclear">Clear</button></div></div></div>
+    <div class="sep" style="margin:14px 0 0"></div><h3 style="margin-top:12px">Tops</h3>${sect(false)}<h3 style="margin-top:18px">Bottoms</h3>${sect(true)}`;
+}
+function fitModal(date){
+  FD = date || FD || TODAY(); WR_FROM = 'fit';
+  openModal(`<div class="grab"></div><div class="row sp"><h2 style="font-size:22px">Outfit of the day</h2><button class="btn pri sm" data-act="fitdone">Done</button></div><div id="fitBody" style="margin-top:10px">${fitBody()}</div>
+   <button class="btn block" style="margin-top:16px" data-act="wardrobe">👕 Manage wardrobe / add items</button>`);
+}
+function wardrobeModal(){
+  WR_FROM = 'manage';
+  openModal(`<div class="grab"></div><div class="row sp"><h2 style="font-size:22px">My wardrobe</h2><button class="btn sm ghost" data-act="close">Done</button></div>
+   ${Object.entries(CATS).map(([k,c]) => `<div class="eyebrow" style="margin:14px 0 4px">${c.n}</div>${S.wardrobe.filter(w=>w.cat===k).map(w=>`<div class="mrow"><span class="sw" style="background:${w.hex};width:30px;height:30px">${w.acc?`<i style="background:${w.acc}"></i>`:''}</span><b style="flex:1">${esc(w.n)}</b><button class="btn sm" data-act="wearModal" data-id="${w.id}">Edit</button><button class="x" data-act="rmwear" data-id="${w.id}">✕</button></div>`).join('') || '<div class="dim sm-t">Nothing yet.</div>'}`).join('')}
+   <button class="btn pri block" style="margin-top:16px" data-act="wearModal">+ Add item</button>`);
+}
+function wearModal(id){
+  const w = id ? wearById(id) : null, cat = w ? w.cat : 'tee';
+  openModal(`<div class="grab"></div><h2 style="font-size:22px">${w?'Edit item':'Add to wardrobe'}</h2>
+   <label class="f">Type</label><select id="wC">${Object.entries(CATS).map(([k,c])=>`<option value="${k}" ${k===cat?'selected':''}>${c.n.replace(/s$/,'')}</option>`).join('')}</select>
+   <label class="f">Name / colour</label><input id="wN" placeholder="e.g. Maroon" value="${esc(w?w.n:'')}">
+   <div class="grid g2"><div><label class="f">Colour</label><input type="color" id="wH" value="${w?w.hex:'#2563eb'}" style="height:46px;padding:4px"></div>
+   <div><label class="f">Accent (optional)</label><div class="row"><input type="checkbox" id="wAo" ${w&&w.acc?'checked':''}><input type="color" id="wA" value="${w&&w.acc?w.acc:'#ffffff'}" style="height:46px;padding:4px"></div></div></div>
+   <p class="dim sm-t" style="margin-top:8px">Accent colours the shoulder straps / trim, like your blue tee with white shoulder straps.</p>
+   <div class="row" style="margin-top:16px"><button class="btn pri" style="flex:1" data-act="savewear" data-id="${w?w.id:''}">Save</button><button class="btn" data-act="wearback">Back</button></div>`);
+}
+
 /* ---------- HOME (feed) ---------- */
 function mini(l, v, max, txt, cls=''){ return `<div style="margin-top:12px"><div class="row sp sm-t"><b>${l}</b><span class="mut">${txt}</span></div><div class="bar ${cls}" style="margin-top:6px"><i style="width:${Math.min(100,max?v/max*100:0)}%"></i></div></div>`; }
 function postCard(k){
@@ -664,7 +741,7 @@ function postCard(k){
     title = 'Fuel log';
     stats = stat('Protein', pr+' g') + stat('Steps', st.toLocaleString()) + stat('Micros', Object.keys(d.mic||{}).length);
   }
-  const line = [pr?`🥩 ${pr} g protein`:'', st?`👟 ${st.toLocaleString()} steps`:'', d.abs&&title!=='Skill & Core'?'✓ abs':''].filter(Boolean).join(' · ');
+  const line = [pr?`🥩 ${pr} g protein`:'', st?`👟 ${st.toLocaleString()} steps`:'', d.abs&&title!=='Skill & Core'?'✓ abs':'', fitText(d)?'👕 '+fitText(d):''].filter(Boolean).join(' · ');
   return `<div class="card post"><div class="ph"><div class="av">D</div><div><b>Dave</b><div class="mut sm-t">${when}</div></div></div>
     <div class="pt">${title}</div><div class="pn">${esc(d.note|| (line||p.sub))}${d.note&&line?'<br>'+line:''}</div>
     <div class="pstats">${stats}</div>${media}
@@ -692,6 +769,8 @@ function viewHome(){
     <button data-act="tab" data-t="fuel">${ic('fuel')}<span>Food</span></button>
     <button data-act="measure">${ic('weight')}<span>Weight</span></button>
     <button data-act="stepsModal">${ic('steps')}<span>Steps</span></button></div>
+
+  ${outfitCard()}
 
   <div class="card glow" style="margin-bottom:12px;overflow:hidden"><div class="row sp"><div><span class="tag p">${p.k==='rest'?'Recovery day':p.k==='run'?'Endurance':'Today\'s plan'}</span>
     <h2 style="font-size:26px;margin-top:6px">${p.n}</h2><div class="mut sm-t">${p.sub}</div></div>
@@ -1057,6 +1136,7 @@ function viewSettings(){
     <div class="row" style="margin-top:12px"><button class="btn pri" data-act="savekey">Save</button><button class="btn vio" data-act="ai">${UI.aiBusy?'Thinking…':'Generate now'}</button></div></div>
   <div class="card" style="margin-top:12px"><h3>Your library</h3><p class="mut sm-t" style="margin:6px 0 10px">Add, edit or remove your own items.</p>
     <div class="col" style="gap:8px">
+    <button class="btn block" data-act="wardrobe">👕 Wardrobe (${S.wardrobe.length} items) — manage</button>
     <button class="btn block" data-act="manage" data-w="food">🍽️ Foods (${S.foodList.length}) — manage</button>
     <button class="btn block" data-act="manage" data-w="micro">🍎 Micronutrients (${S.microList.length}) — manage</button>
     <button class="btn block" data-act="seg" data-v="ex">🏋️ Exercises (${allEx().length}, ${S.custom.length} custom) — open library</button></div></div>
@@ -1221,6 +1301,20 @@ const A = {
   reset(){ if(confirm('Erase ALL data in this browser? Export a backup first.') && confirm('Really erase everything?')){ S = freshState(); ensureS(); localStorage.setItem(KEY, JSON.stringify(S)); render(); toast('Reset'); } }
 };
 Object.assign(A, {
+  fit(){ fitModal(TODAY()); },
+  fitpick(el){ const d = mut(FD), f = d.fit ||= {}, key = el.dataset.r, id = el.dataset.id; f[key] = f[key]===id ? undefined : id; save(); $('#fitBody').innerHTML = fitBody(); },
+  fitshuffle(el){ const date = el.dataset.fd ? FD : TODAY(), d = mut(date), f = d.fit ||= {};
+    const pick = bottom => { const L = S.wardrobe.filter(w => !!CATS[w.cat].bottom === bottom); if(!L.length) return undefined; const arr = L.map(w => ({id:w.id, a:lastWorn(w.id)||'0000'})).sort((a,b)=>a.a<b.a?-1:1).slice(0, Math.max(2, Math.ceil(L.length/2))); return arr[Math.floor(Math.random()*arr.length)].id; };
+    f.top = pick(false); f.bot = pick(true); save(); if(el.dataset.fd){ FD = date; $('#fitBody').innerHTML = fitBody(); } else { render(); toast('Fresh fit picked 👕'); } },
+  fitclear(){ delete mut(FD).fit; save(); $('#fitBody').innerHTML = fitBody(); },
+  fitdone(){ closeModal(); render(); },
+  wardrobe(){ wardrobeModal(); },
+  wearModal(el){ wearModal(el && el.dataset ? el.dataset.id : null); },
+  wearback(){ WR_FROM==='fit' ? fitModal() : wardrobeModal(); },
+  savewear(el){ const n = $('#wN').value.trim(); if(!n) return toast('Give it a name'); const o = {cat:$('#wC').value, n, hex:$('#wH').value}; if($('#wAo').checked) o.acc = $('#wA').value;
+    if(el.dataset.id){ const w = wearById(el.dataset.id); delete w.acc; Object.assign(w, o); } else S.wardrobe.push({id:'w'+Date.now(), ...o});
+    save(); wardrobeModal(); render(); toast('Wardrobe updated'); },
+  rmwear(el){ if(!confirm('Remove this item from your wardrobe?')) return; S.wardrobe = S.wardrobe.filter(w=>w.id!==el.dataset.id); save(); wardrobeModal(); render(); },
   smbar(el){ (S.smithBar ||= {})[el.dataset.id] = +el.dataset.n; save(); render(); },
   absStart(){ absStart(); },
   atpause(el){ if(!AT) return; AT.paused = !AT.paused; el.textContent = AT.paused ? 'Resume' : 'Pause'; },
